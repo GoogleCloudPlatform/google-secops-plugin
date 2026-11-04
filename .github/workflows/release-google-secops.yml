@@ -1,0 +1,53 @@
+# Copyright 2026 Google LLC
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#     https://www.apache.org/licenses/LICENSE-2.0
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+name: Release Google SecOps Plugin
+
+on:
+  push:
+    tags:
+      - 'v*'
+      - 'google-secops-v*'
+
+permissions: {}
+
+concurrency:
+  group: "release-${{ github.ref }}"
+  cancel-in-progress: false
+
+jobs:
+  release:
+    name: Create and publish release
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write # Required to create GitHub releases and upload the plugin archive
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Create Plugin Archive
+        run: |
+          zip -r google-secops.zip . \
+            -x ".git/*" ".github/*" ".python-version" ".gitignore"
+          unzip -l google-secops.zip
+
+      - name: Create GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG_NAME: ${{ github.ref_name }}
+        run: |
+          if gh release view "$TAG_NAME" >/dev/null 2>&1; then
+            gh release upload "$TAG_NAME" google-secops.zip --clobber
+          else
+            gh release create "$TAG_NAME" google-secops.zip --title "$TAG_NAME" --generate-notes
+          fi
