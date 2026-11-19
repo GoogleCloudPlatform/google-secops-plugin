@@ -1,15 +1,19 @@
 # Antigravity Configuration & Installation Locations Guide
 
-This document summarizes the installation methods, configuration paths, workspace hierarchy, and caching locations across the three flavors of Google Antigravity: **Antigravity 2.0 (Desktop App)**, **Antigravity IDE**, and **Antigravity CLI (`agy`)**.
+This document summarizes installation methods, configuration paths, Google Cloud authentication settings, telemetry controls, and caching locations across the enterprise-supported Google Antigravity clients: **Antigravity Desktop App**, **[Antigravity IDE Extensions](https://antigravity.google/docs/ide/extensions)**, and **Antigravity CLI (`agy`)**.
+
+> **Important for Google SecOps deployments**: Only the Antigravity Desktop App, Antigravity IDE Extensions (VS Code, Visual Studio, JetBrains IDEs, Zed, and Xcode), and Antigravity CLI (`agy`) support Google Cloud enterprise authentication ([AI developer tools overview](https://cloud.google.com/gemini/enterprise/docs/ai-developer-tools-overview#tools-for-developers)). The standalone Antigravity IDE (VS Code fork) is consumer-only and must not be used with production security telemetry.
 
 ---
 
 ## Quick Reference: Path Comparison
 
-| Resource / Scope | Antigravity 2.0 (Desktop App) | Antigravity IDE (VS Code Fork) | Antigravity CLI (`agy`) |
+| Resource / Scope | Antigravity Desktop App | Antigravity IDE Extensions | Antigravity CLI (`agy`) |
 | :--- | :--- | :--- | :--- |
-| **Installation** | Desktop installer (`https://antigravity.google`) | Standalone IDE installer | `curl -fsSL https://antigravity.google/cli/install.sh \| bash` |
-| **CLI / App Settings** | In-App Settings Panel / UI | Settings UI (`Cmd+,` / `Ctrl+,`) | `~/.gemini/antigravity-cli/settings.json` |
+| **Installation** | Desktop installer (`https://antigravity.google/download`) | IDE Marketplace (`https://antigravity.google/docs/ide/extensions`) | `curl -fsSL https://antigravity.google/cli/install.sh \| bash` |
+| **Client Settings** | In-App **Settings** Panel | Extension **Antigravity Settings** Panel | `~/.gemini/antigravity-cli/settings.json` (`/config` or `/settings`) |
+| **Google Cloud / ADC Auth** | **Use Business Account**, `AGY_ADC_AUTH="true"`, or `~/.gemini/config/config.json` (`enableAdc`) | **Use Business Account**, `AGY_ADC_AUTH="true"`, or `~/.gemini/config/config.json` (`enableAdc`) | **Use a Google Cloud project** (`gcp.project`, `gcp.location`) or `AGY_ADC_AUTH="true"` |
+| **Telemetry Toggle** | **Settings > Account > General > Enable Telemetry** | **Settings > Account > General > Enable Telemetry** | `/config` (`/settings`) > **Enable Telemetry** (`agy acp --disable-telemetry` for ACP) |
 | **Global MCP Config** | `~/.gemini/config/mcp_config.json` | `~/.gemini/config/mcp_config.json` | `~/.gemini/config/mcp_config.json` |
 | **Global Skills** | `~/.gemini/config/skills/` | `~/.gemini/config/skills/` | `~/.gemini/config/skills/` |
 | **Global Plugins** | `~/.gemini/config/plugins/` | `~/.gemini/config/plugins/` | `~/.gemini/config/plugins/` |
@@ -19,17 +23,17 @@ This document summarizes the installation methods, configuration paths, workspac
 | **Project Skills** | `<workspace-root>/.agents/skills/` | `<workspace-root>/.agents/skills/` | `<workspace-root>/.agents/skills/` |
 | **Project Plugins** | `<workspace-root>/.agents/plugins/` | `<workspace-root>/.agents/plugins/` | `<workspace-root>/.agents/plugins/` |
 | **Project Rules** | `GEMINI.md`, `AGENTS.md`, `.agents/rules/` | `GEMINI.md`, `AGENTS.md`, `.agents/rules/` | `GEMINI.md`, `AGENTS.md`, `.agents/rules/` |
-| **App State / Artifacts** | `~/.gemini/antigravity/` | `~/.gemini/antigravity-ide/` | `~/.gemini/antigravity-cli/` |
-| **MCP Tool Cache** | `~/.gemini/antigravity/mcp/` | `~/.gemini/antigravity-ide/mcp/` | `~/.gemini/antigravity-cli/mcp/` |
+| **App State / Artifacts** | `~/.gemini/antigravity/` | `~/.gemini/antigravity/` (or `~/.gemini/bin/agy`) | `~/.gemini/antigravity-cli/` |
+| **MCP Tool Cache** | `~/.gemini/antigravity/mcp/` | `~/.gemini/antigravity/mcp/` | `~/.gemini/antigravity-cli/mcp/` |
 
 ---
 
-## 1. Antigravity 2.0 (Desktop Application)
+## 1. Antigravity Desktop Application
 
-Antigravity 2.0 is the standalone desktop command center designed for autonomous agent orchestration, parallel subagents, and background missions.
+Antigravity Desktop App is the standalone desktop command center designed for autonomous agent orchestration, parallel subagents, and background missions.
 
 ### Installation
-* Downloaded and installed as a standalone desktop application via [antigravity.google](https://antigravity.google).
+* Downloaded and installed as a standalone desktop application via [antigravity.google/download](https://antigravity.google/download).
 * OS-specific application data directories:
   * **Linux:** `~/.config/Antigravity/` and `~/.local/share/Antigravity/`
   * **macOS:** `~/Library/Application Support/Antigravity/`
@@ -37,7 +41,8 @@ Antigravity 2.0 is the standalone desktop command center designed for autonomous
 
 ### Global Configurations
 * **Base Global Directory:** `~/.gemini/`
-* **MCP Server Definitions:** `~/.gemini/config/mcp_config.json`
+* **User & ADC Config:** `~/.gemini/config/config.json` (`%USERPROFILE%\.gemini\config\config.json` on Windows; set `{"userSettings": {"enableAdc": true}}` to authenticate via Google Cloud Application Default Credentials (ADC))
+* **Model Context Protocol (MCP) Server Definitions:** `~/.gemini/config/mcp_config.json`
 * **Global Customizations & Skills:** `~/.gemini/config/skills/<skill_name>/SKILL.md`
 * **Global Plugins:** `~/.gemini/config/plugins/<plugin_name>/`
 * **Internal Application State & Artifacts:** `~/.gemini/antigravity/` (stores session transcripts, artifacts, knowledge bases)
@@ -49,25 +54,27 @@ Antigravity 2.0 is the standalone desktop command center designed for autonomous
 * **Workspace Skills:** `<project-root>/.agents/skills/<skill_name>/SKILL.md`
 * **Workspace Rules:** `<project-root>/GEMINI.md`, `<project-root>/AGENTS.md`, `<project-root>/.agents/rules/*.md`
 
-### Management
-* Configure via the GUI **Settings** panel or the **Agent Panel** (`...` > **Manage MCP Servers** > **View raw config**).
+### Management, Google Cloud Auth & Telemetry
+* Configure MCP servers via the GUI **Settings** panel or the **Agent Panel** (`...` > **Manage MCP Servers** > **View raw config**).
+* Sign in with a corporate Google Cloud account via **Use Business Account > Continue with Google Cloud** (or launch with `AGY_ADC_AUTH="true"` / `enableAdc: true`).
+* Verify or toggle client telemetry under **Settings > Account > General > Enable Telemetry** (automatically locked off for Business and ADC accounts; see [Data Collection Settings](https://antigravity.google/docs/settings#data-collection-settings)).
 
 ---
 
-## 2. Antigravity IDE (VS Code Fork)
+## 2. Antigravity IDE Extensions (and Consumer-Only Standalone IDE)
 
-Antigravity IDE provides an in-editor agentic programming experience built directly on a VS Code-compatible foundation.
+[Antigravity IDE Extensions](https://antigravity.google/docs/ide/extensions) bring autonomous agent capabilities and enterprise Google Cloud governance into Visual Studio Code, Visual Studio, JetBrains IDEs, Zed, and Xcode.
 
 ### Installation
-* Installed as a dedicated desktop IDE application.
+* Install from your editor's extension marketplace (see [Antigravity IDE Extensions](https://antigravity.google/docs/ide/extensions)).
+* In restricted or regulated environments where auto-download is blocked, copy the `agy` binary to `~/.gemini/bin/agy` on macOS/Linux or `%USERPROFILE%\.gemini\bin\agy.exe` on Windows (see [regulated environment deployment](https://cloud.google.com/docs/security/compliance/deploy-antigravity-us-public-sector#configure-ide-extensions)).
 
 ### Global Configurations
 * **Base Global Directory:** `~/.gemini/`
+* **User & ADC Config:** `~/.gemini/config/config.json` (`%USERPROFILE%\.gemini\config\config.json` on Windows; supports `{"userSettings": {"enableAdc": true}}`, reading quota project and optional `"location"` from `~/.config/gcloud/application_default_credentials.json`)
 * **Global MCP Servers:** `~/.gemini/config/mcp_config.json`
 * **Global Skills:** `~/.gemini/config/skills/`
 * **Global Plugins:** `~/.gemini/config/plugins/`
-* **IDE Internal State & Cache:** `~/.gemini/antigravity-ide/`
-* **IDE MCP Server Cache:** `~/.gemini/antigravity-ide/mcp/<server_name>/`
 
 ### Project / Workspace Configurations
 * **Project Customizations Directory:** `<project-root>/.agents/`
@@ -75,9 +82,9 @@ Antigravity IDE provides an in-editor agentic programming experience built direc
 * **Project Skills:** `<project-root>/.agents/skills/`
 * **Project Rules:** `GEMINI.md`, `AGENTS.md`, `.agents/rules/*.md`
 
-### Management
-* Managed via the IDE **Settings Editor** (`Cmd+,` / `Ctrl+,` or Gear Icon > **Settings** > **Customizations**).
-* Project-specific configurations can be set via project settings in the sidebar.
+### Management, Google Cloud Auth & Telemetry
+* Open the **Antigravity** panel and **Antigravity Settings** inside your IDE to sign in via **Use Business Account** (or verify ADC project binding) and confirm **Settings > Account > General > Enable Telemetry** is off.
+* *(Standalone Antigravity IDE note: The separate standalone Antigravity IDE stores state under `~/.gemini/antigravity-ide/`, but it is a consumer-only application and does not support Google Cloud enterprise authentication.)*
 
 ---
 
@@ -91,7 +98,7 @@ curl -fsSL https://antigravity.google/cli/install.sh | bash
 ```
 
 ### Global Configurations
-* **CLI Preferences & Settings:** `~/.gemini/antigravity-cli/settings.json` (controls CLI-specific settings like theme, default models, sandbox flags).
+* **CLI Preferences & Settings:** `~/.gemini/antigravity-cli/settings.json` stores CLI preferences such as theme, default models, and sandbox flags. Signing in via **Use a Google Cloud project** also records `gcp.project` and `gcp.location` here. External `agy` builds ignore `"enableTelemetry"` in `settings.json`, so configure telemetry interactively instead.
 * **Global MCP Server Configuration:** `~/.gemini/config/mcp_config.json` *(Dedicated MCP config file separated from `settings.json`).*
 * **Global Skills:** `~/.gemini/config/skills/`
 * **Global Plugins:** `~/.gemini/config/plugins/`
@@ -104,8 +111,9 @@ curl -fsSL https://antigravity.google/cli/install.sh | bash
 * **Workspace Plugins:** `<project-root>/.agents/plugins/`
 * **Workspace Rules:** `GEMINI.md`, `AGENTS.md`, `.agents/rules/*.md`
 
-### Managing & Migrating
-* **Interactive Settings:** Run `/config`, `/settings`, or `/plugin` within an `agy` session to open interactive configuration menus (including plugin MCP `variables` setup).
+### Managing, Authenticating & Migrating
+* **Google Cloud Authentication:** Run `/logout` if signed into a personal account, and select **Use a Google Cloud project > Continue with Google Cloud**. Alternatively, set `AGY_ADC_AUTH="true"` and optional `GOOGLE_CLOUD_LOCATION` (`us`, `eu`, or `global` by default) to authenticate via ADC (see [Antigravity Enterprise guide](https://antigravity.google/docs/enterprise)). Avoid consumer `GEMINI_API_KEY` authentication for security telemetry.
+* **Interactive Settings & Telemetry:** Run `/config`, `/settings`, or `/plugin` within an interactive session to configure plugin variables. In the same menu, confirm **Enable Telemetry** is `off` (automatically locked off under Google Cloud or ADC authentication). For Agent Client Protocol (ACP) sessions, pass `agy acp --disable-telemetry`.
 * **CLI Flags:** Override settings per invocation (e.g., `agy --sandbox`, `agy --model <name>`).
 * **Legacy Gemini Extension Migration:** Run `agy plugin import gemini` to automatically scan `~/.gemini/extensions/` and migrate them to `~/.gemini/config/plugins/`.
 * **Plugin Commands:**

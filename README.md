@@ -1,6 +1,6 @@
 # Google Security Operations Antigravity Plugin
 
-Google Security Operations (SecOps) plugin for [Google Antigravity](https://antigravity.google/docs/plugins) (Desktop App, IDE, and `agy` CLI). It packages five production SOC skills, operational Unified Data Model (UDM) and YARA-L 2.0 guardrails, and native connection settings for the managed [Google Cloud Remote MCP Server for Google SecOps](https://cloud.google.com/chronicle/docs/secops/use-google-secops-mcp).
+Google Security Operations (SecOps) plugin for [Google Antigravity](https://antigravity.google/docs/plugins) (Desktop App, [IDE Extensions](https://antigravity.google/docs/ide/extensions), and `agy` CLI). It packages five production Security Operations Center (SOC) skills, operational Unified Data Model (UDM) and YARA-L 2.0 guardrails, and native connection settings for the managed [Google Cloud Remote Model Context Protocol (MCP) Server for Google SecOps](https://cloud.google.com/chronicle/docs/secops/use-google-secops-mcp).
 
 ---
 
@@ -8,7 +8,7 @@ Google Security Operations (SecOps) plugin for [Google Antigravity](https://anti
 
 ### Managed Remote MCP Server (`secops`)
 
-Connects directly to the regional Google SecOps MCP endpoint (`https://${REGION}-chronicle.googleapis.com/mcp`) using Google Cloud Application Default Credentials (`authProviderType: "google_credentials"`) with interactive plugin variable setup (`PROJECT_ID` and `REGION`). High-bloat feed ingestion schemas (`create_feed`, `update_feed`, `run_parser`, `list_feeds`, `get_feed`, `disable_feed`, `enable_feed`) are disabled by default to preserve context window efficiency across 67 SIEM, SOAR, threat intelligence, and detection engineering tools.
+Connects directly to the regional Google SecOps MCP endpoint (`https://${REGION}-chronicle.googleapis.com/mcp`) using Google Cloud Application Default Credentials (ADC) (`authProviderType: "google_credentials"`) with interactive plugin variable setup (`PROJECT_ID` and `REGION`). High-bloat feed ingestion schemas (`create_feed`, `update_feed`, `run_parser`, `list_feeds`, `get_feed`, `disable_feed`, `enable_feed`) are disabled by default to preserve context window efficiency across 67 SIEM, SOAR, threat intelligence, and detection engineering tools.
 
 ### Bundled Skills (`skills/`)
 
@@ -46,6 +46,45 @@ gcloud beta services mcp enable chronicle.googleapis.com/mcp --project="$PROJECT
 ```
 
 *(Note: If you manage multiple Google Cloud projects with `direnv`, change into your `direnv`-enabled workspace directory first or run `direnv exec <workspace_dir> gcloud auth login "$ACCOUNT" --update-adc` so isolated ADC paths are respected.)*
+
+---
+
+## Privacy, Data Governance & Telemetry
+
+This plugin packages static Markdown skills, workspace rules, and a declarative remote MCP server definition. It executes no background telemetry hooks and collects no plugin-side usage or customer data. All `secops` tool calls run over HTTPS directly between your Antigravity client and your regional Google SecOps MCP endpoint.
+
+### Use Google Cloud Gemini Instead of Consumer Gemini
+
+Security investigations place alert payloads, entity identifiers, and UDM logs into model context. Always run Antigravity against a Google Cloud project rather than a personal Google account or consumer Gemini API key:
+
+- **Google Cloud data governance**: Authenticating Antigravity through [Gemini Enterprise](https://cloud.google.com/gemini/enterprise/docs/ai-developer-tools-overview) or Vertex AI pay-as-you-go governs model inference under the [Google Cloud Terms of Service](https://cloud.google.com/terms), the Training Restriction in the [Google Cloud Service Specific Terms](https://cloud.google.com/terms/service-terms), and the [Cloud Data Processing Addendum (CDPA)](https://cloud.google.com/terms/data-processing-addendum). Google does not use your prompts or model responses to train foundation models. For details, see [Gemini for Google Cloud data governance](https://cloud.google.com/gemini/docs/discover/data-governance) and [Zero Data Retention (ZDR)](https://cloud.google.com/gemini-enterprise-agent-platform/resources/zero-data-retention).
+- **Avoid consumer accounts and unpaid API keys**: Do not sign in with a personal Google account ([Antigravity consumer terms](https://antigravity.google/terms)), use the consumer-only standalone Antigravity IDE, or configure an unpaid Google AI Studio / Gemini Developer API key ([`GEMINI_API_KEY`](https://antigravity.google/docs/cli/install#using-a-gemini-api-key)) when working with security telemetry. Under the [Gemini API Additional Terms of Service](https://ai.google.dev/gemini-api/terms) for unpaid services, Google and human reviewers may review prompts and outputs to improve products and train models, and Google advises against submitting confidential or sensitive data.
+- **Supported enterprise clients**: Use the Antigravity Desktop App, Antigravity CLI (`agy`), or [Antigravity IDE Extensions](https://antigravity.google/docs/ide/extensions) (VS Code, Visual Studio, JetBrains IDEs, Zed, and Xcode), as listed in the [AI developer tools overview](https://cloud.google.com/gemini/enterprise/docs/ai-developer-tools-overview#tools-for-developers).
+
+Configure Antigravity to use Google Cloud Gemini with one of the methods documented in the [Antigravity Enterprise guide](https://antigravity.google/docs/enterprise):
+
+1. **Interactive Google Cloud / Business Sign-In**:
+   - **Antigravity Desktop App & IDE Extensions**: If signed in with a personal account, select **Settings > Account > Sign Out**, and then choose **Use Business Account > Continue with Google Cloud** (or federated Single Sign-On (SSO)). Select **Subscriptions** (Gemini Enterprise) or **Pay As You Go** (with `aiplatform.googleapis.com` enabled; see [Google Cloud project and API setup](https://antigravity.google/docs/enterprise#google-cloud-project-and-api-setup)). Choose your Google Cloud project and multi-region location (`global`, `us`, or `eu`; see [regional endpoints](https://antigravity.google/docs/enterprise#regional-endpoints-and-network-allowlists) and [supported locations](https://cloud.google.com/gemini-enterprise-agent-platform/resources/locations)).
+   - **Antigravity CLI (`agy`)**: Run `/logout` if signed in with a personal account, and then choose **Use a Google Cloud project > Continue with Google Cloud**. Select your Google Cloud project and multi-region location (`global`, `us`, or `eu`).
+2. **Application Default Credentials (ADC)**:
+   - Reuse your `gcloud` ADC credentials for model inference (see [ADC in Antigravity CLI](https://antigravity.google/docs/enterprise#application-default-credentials-adc-in-antigravity-cli) and [regulated environment deployment](https://cloud.google.com/docs/security/compliance/deploy-antigravity-us-public-sector#deploy-antigravity-app-and-cli)). Ensure `aiplatform.googleapis.com` is enabled on your ADC quota project.
+   - **Antigravity CLI (`agy`)**:
+     ```bash
+     AGY_ADC_AUTH="true"
+     GOOGLE_CLOUD_LOCATION="us" # or "global" / "eu"
+
+     export AGY_ADC_AUTH GOOGLE_CLOUD_LOCATION
+     ```
+   - **Antigravity Desktop App & IDE Extensions**: Launch with `AGY_ADC_AUTH="true"` in the environment (using the lowercase string `true`). Alternatively, merge `{"userSettings": {"enableAdc": true}}` into `~/.gemini/config/config.json` (`%USERPROFILE%\.gemini\config\config.json` on Windows).
+
+### Verify & Toggle Antigravity Telemetry
+
+- **Automatic lock-off under Google Cloud authentication**: When you authenticate via **Use Business Account**, **Use a Google Cloud project**, ADC (`AGY_ADC_AUTH="true"` or `enableAdc`), or an [Antigravity Enterprise Gateway](https://cloud.google.com/gemini/enterprise/docs/ai-developer-tools/deploy-enterprise-gateway), Antigravity automatically locks client telemetry to `off`. In that state, Antigravity does not collect your prompts, workspace content, or model responses; basic non-content product usage counts continue unless traffic routes through an Enterprise Gateway.
+- **Client telemetry controls** (see [Data Collection Settings](https://antigravity.google/docs/settings#data-collection-settings) and [CLI Reference](https://antigravity.google/docs/cli/reference)):
+  - **Antigravity Desktop App & IDE Extensions**: Open **Settings > Account > General** and verify **Enable Telemetry** is turned off (grayed out when signed in with a Google Cloud or Business account).
+  - **Antigravity CLI (`agy`)**: Run `/config` (or `/settings`) in an interactive session and set **Enable Telemetry** to `off`. Do not rely on editing `"enableTelemetry"` in `~/.gemini/antigravity-cli/settings.json`, because external `agy` builds ignore that key on load. For Agent Client Protocol (ACP) integrations, pass `agy acp --disable-telemetry`.
+  - **API key limitation**: Turning off **Enable Telemetry** in Antigravity only controls client-side telemetry; it does not disable server-side prompt logging or retention on a `GEMINI_API_KEY`, which remains governed by your [Gemini API Terms](https://ai.google.dev/gemini-api/terms) and API project settings.
+- **Organization compliance logging**: Project-scoped **Prompts and responses logging** and **Metadata logging** in Google Cloud Console (**Gemini Enterprise > Settings > AI developer tools**) default to **Disabled**. If an administrator enables them for audit compliance, logs stay inside your organization's Google Cloud project and Google never accesses them for model training or human review (see [Configure compliance settings](https://cloud.google.com/gemini/enterprise/docs/ai-developer-tools-settings#configure-compliance-settings)).
 
 ---
 
@@ -141,7 +180,7 @@ google-secops-plugin/
 
 ## Terms of Service & Vulnerability Rewards Program
 
-Use of the Google Security Operations API and managed remote MCP server is governed by the [Google Cloud Terms of Service](https://cloud.google.com/terms) and the [Google Cloud Service Specific Terms](https://cloud.google.com/terms/service-terms).
+Use of the Google Security Operations API, managed remote MCP server, and Google Cloud-backed Gemini inference is governed by the [Google Cloud Terms of Service](https://cloud.google.com/terms), the [Google Cloud Service Specific Terms](https://cloud.google.com/terms/service-terms), the [Cloud Data Processing Addendum](https://cloud.google.com/terms/data-processing-addendum), and the [Google Cloud Privacy Notice](https://cloud.google.com/terms/cloud-privacy-notice).
 
 Eligibility for the [Google Open Source Software Vulnerability Rewards Program](https://bughunters.google.com/open-source-security) is determined by the [Google Open Source Software Vulnerability Reward Program Rules](https://bughunters.google.com/about/rules/open-source/google-open-source-software-vulnerability-reward-program-rules). To report a security issue, see [SECURITY.md](SECURITY.md) or visit [https://g.co/vulnz](https://g.co/vulnz).
 
