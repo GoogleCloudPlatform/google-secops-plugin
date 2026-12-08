@@ -14,7 +14,7 @@ This document maps tools between the managed remote Google SecOps MCP server (`s
 | **Case Management** | List Cases | `list_cases` | `list_cases` | |
 | | Get Case Details | `get_case` | `get_case_full_details` | Remote `get_case` supports `expand='tasks,tags,products'`; combine with `list_case_alerts` / `list_case_comments` as needed. |
 | | Comment on Case | `create_case_comment` | `post_case_comment` | |
-| | Update Case | `update_case` | `change_case_priority` | Remote tool updates priority, status, and assignee. |
+| | Update Case | `update_case` | `change_case_priority` | Remote tool updates priority, stage, description, and assignee. |
 | | Close Case | `execute_bulk_close_case` | `close_case` | Concludes case with root cause and reason code. |
 | **Case Alerts** | List Alerts for Case | `list_case_alerts` | `list_alerts_by_case` | |
 | | List Events for Alert | `list_connector_events` | `list_events_by_alert` | |

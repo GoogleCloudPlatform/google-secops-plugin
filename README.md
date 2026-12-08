@@ -1,6 +1,6 @@
 # Google Security Operations Antigravity Plugin
 
-Google Security Operations (SecOps) plugin for [Google Antigravity](https://antigravity.google/docs/plugins) (Desktop App, [IDE Extensions](https://antigravity.google/docs/ide/extensions), and `agy` CLI). It packages five production Security Operations Center (SOC) skills, operational Unified Data Model (UDM) and YARA-L 2.0 guardrails, and native connection settings for the managed [Google Cloud Remote Model Context Protocol (MCP) Server for Google SecOps](https://cloud.google.com/chronicle/docs/secops/use-google-secops-mcp).
+Google Security Operations (SecOps) plugin for [Google Antigravity](https://antigravity.google/docs/plugins) (Desktop App, [IDE Extensions](https://antigravity.google/docs/ide/extensions), and `agy` CLI). It packages seven production Security Operations Center (SOC) and security engineering skills, operational Unified Data Model (UDM) and YARA-L 2.0 guardrails, and native connection settings for the managed [Google Cloud Remote Model Context Protocol (MCP) Server for Google SecOps](https://cloud.google.com/chronicle/docs/secops/use-google-secops-mcp).
 
 ---
 
@@ -18,9 +18,11 @@ Canonical skill definitions are maintained upstream in [`google/skills`](https:/
 | :--- | :--- |
 | `secops-triage` | Structured Tier 1 alert and case triage, false-positive vs. true-positive classification, entity risk scoring, priority adjustment, and domain-specific triage reference playbooks (`references/01_...` through `08_...`). |
 | `secops-investigate` | Deep Tier 2/3 incident and entity investigation, chronological UDM asset/user timeline reconstruction, and lateral movement analysis. |
-| `secops-hunt` | Proactive hypothesis-led MITRE ATT&CK TTP hunting, retroactive IoC sweeps across historical UDM telemetry, prevalence searches, and statistical outlier detection. |
+| `secops-hunt` | Proactive hypothesis-led MITRE ATT&CK TTP hunting, retroactive IoC sweeps across historical UDM telemetry, prevalence searches, statistical outlier detection, and domain-specific threat hunting reference modules (`references/01_...` through `05_...`). |
 | `secops-cases` | End-to-end Google SecOps SOAR case management: queue listing, alert inspection, analyst notes, priority updates, and root-cause closure. |
 | `secops-detection-engineering` | Authoring, offline syntax pre-linting (`scripts/validate_yaral_rule.py`), server compilation (`validate_rule`), historical testing, deployment, and synthetic Threat Detection Opportunity (TDO) coverage gap evaluation for **YARA-L 2.0** UDM detection rules (distinct from standard file/payload **YARA** rules). |
+| `secops-logging-best-practices` | Configuring and auditing priority event logging baselines across Windows (WEF/Sysmon), Linux (AuditD/journald), Kubernetes (`audit-policy.yaml`), cloud control planes, SaaS, OT, and non-EDR network appliances (`references/01_...` through `05_...`, `assets/wef_sysmon_priority_collection.xml`). |
+| `secops-siem-data-architecture` | Designing Google SecOps SIEM ingestion pipelines, Bindplane OP Dual Replication (`assets/bindplane_dual_replication_otel.yaml`), OTTL validation (`scripts/validate_ottl.py`), storage tiering, Data Export API, BigQuery/BigLake retention, Cloud DLP sanitization, and compliance architectures (`references/01_...` through `04_...`). |
 
 ### Always-On Operational Guardrails (`rules/AGENTS.md`)
 
@@ -152,10 +154,12 @@ Use the following Google SecOps tenant parameters for all `secops` MCP tool call
    ```bash
    agy plugin validate . --strict
    ```
-2. **Test the Offline YARA-L 2.0 Linter**:
+2. **Test the Offline YARA-L 2.0 and OTTL Validators**:
    ```bash
    python3 skills/secops-detection-engineering/scripts/validate_yaral_rule.py \
      --input skills/secops-detection-engineering/SKILL.md
+   python3 skills/secops-siem-data-architecture/scripts/validate_ottl.py \
+     --input skills/secops-siem-data-architecture/assets/bindplane_dual_replication_otel.yaml
    ```
 3. **Verify Live MCP Connectivity in Chat**:
    Start a conversation and try one of the starter prompts:
@@ -181,8 +185,19 @@ google-secops-plugin/
 │   │   ├── SKILL.md
 │   │   ├── references/yaral_compiler_and_udm_guardrails.md
 │   │   └── scripts/validate_yaral_rule.py
-│   ├── secops-hunt/SKILL.md
+│   ├── secops-hunt/
+│   │   ├── SKILL.md
+│   │   └── references/01_... through 05_...
 │   ├── secops-investigate/SKILL.md
+│   ├── secops-logging-best-practices/
+│   │   ├── SKILL.md
+│   │   ├── assets/wef_sysmon_priority_collection.xml
+│   │   └── references/01_... through 05_..., contributing.md
+│   ├── secops-siem-data-architecture/
+│   │   ├── SKILL.md
+│   │   ├── assets/bindplane_dual_replication_otel.yaml
+│   │   ├── references/01_... through 04_...
+│   │   └── scripts/validate_ottl.py
 │   └── secops-triage/
 │       ├── SKILL.md
 │       └── references/01_... through 08_...
