@@ -33,8 +33,10 @@ Canonical skill definitions are maintained upstream in [`google/skills`](https:/
 ## Prerequisites & Google Cloud Setup
 
 1. **Google SecOps Tenant Initialization**: Sign in to your production or test Google SecOps web console at least once with your user identity and note your **Customer ID** (UUIDv4 under **Settings > Profile**), bound **Google Cloud Project ID**, and **Region** (for example, `us`, `eu`, `europe-west2`, or `asia-southeast1`).
-2. **IAM Permissions**: Ensure your Google Cloud principal has the MCP Tool User (`roles/mcp.toolUser`), Chronicle API (`roles/chronicle.viewer` or `roles/chronicle.editor`), and Service Usage Consumer (`roles/serviceusage.serviceUsageConsumer`) roles on the bound Google Cloud project.
+2. **IAM Permissions**: Ensure your Google Cloud principal has the MCP Tool User (`roles/mcp.toolUser`) and Chronicle API (`roles/chronicle.viewer` or `roles/chronicle.editor`) roles on the bound Google Cloud project. Grant Service Usage Consumer (`roles/serviceusage.serviceUsageConsumer`, which includes `serviceusage.services.use`) as well if you plan to run `gcloud auth application-default set-quota-project` or reuse ADC for Vertex AI inference (`AGY_ADC_AUTH="true"`).
 3. **Authenticate Application Default Credentials & Enable the Remote MCP Service**:
+
+   **Google Identity / Cloud Identity accounts:**
 
 ```bash
 ACCOUNT="analyst@example.com"
@@ -45,7 +47,23 @@ gcloud auth application-default set-quota-project "$PROJECT_ID"
 gcloud beta services mcp enable chronicle.googleapis.com/mcp --project="$PROJECT_ID"
 ```
 
-*(Note: If you manage multiple Google Cloud projects with `direnv`, change into your `direnv`-enabled workspace directory first or run `direnv exec <workspace_dir> gcloud auth login "$ACCOUNT" --update-adc` so isolated ADC paths are respected.)*
+   *(Note: If you manage multiple Google Cloud projects with `direnv`, change into your `direnv`-enabled workspace directory first or run `direnv exec <workspace_dir> gcloud auth login "$ACCOUNT" --update-adc` so isolated ADC paths are respected.)*
+
+   **Workforce Identity Federation (BYOID) accounts:**
+
+   `gcloud auth login` does not allow combining `--login-config` with `--update-adc`. Authenticate Application Default Credentials directly with `gcloud auth application-default login --login-config`, and run `gcloud auth login --login-config` separately if you also need `gcloud` CLI access:
+
+```bash
+LOGIN_CONFIG="/path/to/login-config.json"
+
+# Required: write Workforce Identity credentials to ADC for the SecOps MCP server
+gcloud auth application-default login --login-config="$LOGIN_CONFIG"
+
+# Optional: authenticate gcloud CLI sessions separately
+gcloud auth login --login-config="$LOGIN_CONFIG"
+```
+
+   If `gcloud auth application-default set-quota-project "$PROJECT_ID"` fails because the federated account lacks `serviceusage.services.use` on `$PROJECT_ID`, you can skip setting an ADC quota project for SecOps MCP queries: this plugin's `mcp_config.json` already sends the `x-goog-user-project: "${PROJECT_ID}"` header, so SIEM and SOAR MCP tools work without a quota project stored in ADC. (Setting a quota project is still required if you also reuse ADC for Vertex AI model inference with `AGY_ADC_AUTH="true"` or other Google Cloud SDK calls.)
 
 ---
 
